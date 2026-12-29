@@ -1,0 +1,97 @@
+name: Build site assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.html'
+      - '*.jpeg'
+      - '*.jpg'
+      - '*.JPG'
+      - '*.png'
+      - 'tailwind.config.cjs'
+      - 'src/**'
+      - '.github/workflows/site-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out site
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build local Tailwind CSS
+        run: |
+          mkdir -p assets/css
+          npx --yes tailwindcss@3.4.17 -c tailwind.config.cjs -i src/input.css -o assets/css/site.css --minify
+      - name: Convert site photos to WebP and rename brochure
+        run: |
+          python -m pip install --quiet Pillow
+          python <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import re
+
+          root = Path('.')
+          replacements = {}
+          for path in list(root.iterdir()):
+              if not path.is_file() or path.name == 'FEVICON48.png':
+                  continue
+              if path.suffix.lower() not in {'.jpg', '.jpeg', '.png'}:
+                  continue
+              try:
+                  with Image.open(path) as image:
+                      image.load()
+                      if image.width > 2200 or image.height > 2200:
+                          image.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
+                      if 'A' in image.getbands():
+                          converted = image.convert('RGBA')
+                      else:
+                          converted = image.convert('RGB')
+                      target = path.with_suffix('.webp')
+                      converted.save(target, 'WEBP', quality=82, method=6)
+                  replacements[path.name] = target.name
+                  path.unlink()
+              except Exception as error:
+                  raise RuntimeError(f'Could not convert {path}: {error}')
+
+          for html in root.glob('*.html'):
+              source = html.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  source = source.replace(old, new)
+              source = source.replace('HELEX MINERALS PVT Voucher.pdf', 'Helex-Brochure.pdf')
+              html.write_text(source, encoding='utf-8')
+
+          for css in (root / 'assets' / 'css').glob('*.css'):
+              source = css.read_text(encoding='utf-8')
+              for old, new in replacements.items():
+                  source = source.replace(old, new)
+              css.write_text(source, encoding='utf-8')
+
+          old_pdf = root / 'HELEX MINERALS PVT Voucher.pdf'
+          new_pdf = root / 'Helex-Brochure.pdf'
+          if old_pdf.exists():
+              old_pdf.rename(new_pdf)
+
+          print('Converted images:', replacements)
+          print('Brochure renamed:', new_pdf.exists())
+          PY
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Build local CSS and optimize site images"
+            git push origin main
+          else
+            echo "No generated asset changes to commit."
+          fi
