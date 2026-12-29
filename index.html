@@ -59,6 +59,17 @@
             background-color: #050b14;
         }
 
+        .hero-section {
+            min-height: 0;
+            padding: 5.5rem 0 2rem;
+        }
+        @media (min-width: 640px) {
+            .hero-section {
+                min-height: 68svh;
+                padding: 6rem 0 3rem;
+            }
+        }
+
         .hero-bg {
             background-image: linear-gradient(90deg, rgba(5, 11, 20, 0.42) 0%, rgba(5, 11, 20, 0.30) 52%, rgba(5, 11, 20, 0.18) 100%), linear-gradient(0deg, rgba(5, 11, 20, 0.58), rgba(5, 11, 20, 0.12)), url('mines sss.webp');
             background-size: cover;
@@ -227,7 +238,7 @@
     </div>
 
     <!-- HERO SECTION -->
-    <section class="hero-bg min-h-[86svh] flex items-center pt-20 pb-10 sm:pt-24 sm:pb-14 relative overflow-hidden">
+    <section class="hero-bg hero-section flex items-center relative overflow-hidden">
         <div class="particle w-2 h-2 top-1/2 left-1/3" style="animation-delay: 0s;"></div><div class="particle w-1.5 h-1.5 top-2/3 left-1/4" style="animation-delay: 1.5s;"></div><div class="particle w-2.5 h-2.5 top-1/3 left-1/2" style="animation-delay: 0.8s;"></div>
         <div class="max-w-7xl mx-auto px-5 sm:px-6 w-full relative z-10"><div class="max-w-3xl">
             <div class="inline-flex items-center gap-2 bg-[#071525]/65 backdrop-blur-md px-4 py-2 rounded-full mb-5 border border-[#00BFFF]/30 shadow-lg"><span class="w-2 h-2 bg-[#00BFFF] rounded-full"></span><span class="text-xs sm:text-sm font-semibold tracking-wide text-gray-100">INDUSTRIAL MINERAL MANUFACTURER · RAJASTHAN, INDIA</span></div>
