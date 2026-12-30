@@ -758,29 +758,36 @@
                 const status = document.getElementById("enquiry-form-status");
                 if (!submitButton || !status) return;
                 const originalLabel = submitButton.innerHTML;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 12000);
                 submitButton.disabled = true;
                 submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
-                status.textContent = "Sending your enquiry securely. Please wait...";
+                status.textContent = "Sending your enquiry. Please wait...";
                 status.className = "text-sm text-center text-gray-300";
                 try {
                     const response = await fetch("https://formsubmit.co/ajax/info@helexminerals.com", {
                         method: "POST",
-                        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                        body: JSON.stringify(Object.fromEntries(new FormData(enquiryForm).entries()))
+                        headers: { "Accept": "application/json" },
+                        body: new FormData(enquiryForm),
+                        signal: controller.signal
                     });
                     const result = await response.json();
+                    if (!response.ok) throw new Error((result && result.message) || "Form service error");
                     if (result && (result.success === "true" || result.success === true)) {
-                        status.textContent = "Thank you! Your enquiry has been submitted.";
+                        status.textContent = "Enquiry submitted. If this address is not activated yet, FormSubmit may still hold the email.";
                         status.className = "text-sm text-center text-green-400";
                         enquiryForm.reset();
                     } else {
-                        status.textContent = (result && result.message) ? result.message : "Enquiry could not be sent. Please try WhatsApp.";
+                        status.textContent = (result && result.message) || "Enquiry was not confirmed. Please use WhatsApp.";
                         status.className = "text-sm text-center text-amber-300";
                     }
                 } catch (error) {
-                    status.textContent = "Network issue: enquiry was not confirmed. Please try again or use WhatsApp.";
+                    status.textContent = error.name === "AbortError"
+                        ? "The email service did not respond within 12 seconds. Please use WhatsApp for now."
+                        : "Email service/network error. Please use WhatsApp for now.";
                     status.className = "text-sm text-center text-amber-300";
                 } finally {
+                    clearTimeout(timeoutId);
                     submitButton.disabled = false;
                     submitButton.innerHTML = originalLabel;
                 }
