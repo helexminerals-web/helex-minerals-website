@@ -825,7 +825,12 @@
         }
 
         function requestSample(itemName) {
-            document.getElementById('inquiry-reason').value = "Request Free Testing Sample";
+            document.getElementById('inquiry-reason').value = "Request Testing Sample";
+            const productSelect = document.getElementById('enquiry-product');
+            if (productSelect) {
+                const matchingOption = Array.from(productSelect.options).find(option => option.text.trim() === itemName.trim());
+                productSelect.value = matchingOption ? matchingOption.value : "Other / Multiple Products";
+            }
             document.getElementById('form-msg-box').value = `Hello HELEX team, requesting a testing sample batch configuration for: ${itemName}. Please coordinate mesh sizes available.`;
             document.getElementById('contact').scrollIntoView({behavior: 'smooth'});
         }
