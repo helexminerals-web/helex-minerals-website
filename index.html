@@ -619,7 +619,8 @@
                 </div>
                 
                 <div class="bg-[#050b14] p-8 rounded-3xl border border-white/10 shadow-2xl">
-                    <form id="helex-enquiry-form" action="https://formsubmit.co/info@helexminerals.com" method="POST" target="helex-enquiry-response" class="space-y-4 w-full min-w-0">
+                    <form id="helex-enquiry-form" action="https://formsubmit.co/ajax/info@helexminerals.com" method="POST" class="space-y-4 w-full min-w-0">
+                        <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" style="display:none">
                         <input type="hidden" name="_subject" value="New Business Enquiry - HELEX MINERALS Website"><input type="hidden" name="_template" value="table">
                         <div class="w-full min-w-0"><label class="block text-xs font-bold uppercase tracking-wider mb-1.5 text-gray-400" for="enquiry-company">Name / Company</label><input id="enquiry-company" type="text" name="company" required autocomplete="organization" placeholder="Your name or firm name" class="block w-full min-w-0 box-border bg-[#0a1424] border border-white/10 p-3.5 rounded-xl focus:outline-none focus:border-[#00BFFF] text-sm text-white"></div>
                         <div class="w-full min-w-0"><label class="block text-xs font-bold uppercase tracking-wider mb-1.5 text-gray-400" for="inquiry-reason">Enquiry Type</label><select id="inquiry-reason" name="inquiry_type" class="block w-full min-w-0 box-border bg-[#0a1424] border border-white/10 p-3.5 rounded-xl focus:outline-none focus:border-[#00BFFF] text-sm text-white"><option value="Commercial Quote">Get Commercial Quote</option><option value="Request Testing Sample">Request Testing Sample</option><option value="Technical Specs Inquiry">Technical Specs Inquiry</option><option value="General Business Enquiry">General Business Enquiry</option></select></div>
@@ -635,7 +636,6 @@
                         <p class="text-xs text-gray-500 text-center">Choose either option. WhatsApp will open with your enquiry message ready to send.</p>
                         <p id="enquiry-form-status" class="text-sm text-center text-gray-300" role="status" aria-live="polite"></p>
                     </form>
-                    <iframe name="helex-enquiry-response" id="helex-enquiry-response" title="Enquiry submission response" class="hidden" aria-hidden="true"></iframe>
                 </div>
             </div>
         </div>
@@ -745,51 +745,52 @@
         if (enquiryForm) {
             const submitButton = enquiryForm.querySelector('button[type="submit"]');
             const status = document.getElementById("enquiry-form-status");
-            const responseFrame = document.getElementById("helex-enquiry-response");
-            let enquiryPending = false;
-            let originalButtonLabel = submitButton ? submitButton.innerHTML : "";
+            const originalButtonLabel = submitButton ? submitButton.innerHTML : "";
 
-            enquiryForm.addEventListener("submit", function () {
-                if (!submitButton || !status || enquiryPending) return;
-                enquiryPending = true;
-                originalButtonLabel = submitButton.innerHTML;
+            enquiryForm.addEventListener("submit", async function (event) {
+                event.preventDefault();
+                if (!submitButton || !status || submitButton.disabled) return;
+
                 submitButton.disabled = true;
                 submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
                 status.textContent = "Sending your enquiry securely. Please wait...";
                 status.className = "text-sm text-center text-gray-300";
-            });
 
-            if (responseFrame) {
-                responseFrame.addEventListener("load", function () {
-                    if (!enquiryPending) return;
-                    enquiryPending = false;
-                    if (submitButton) {
-                        submitButton.disabled = false;
-                        submitButton.innerHTML = originalButtonLabel;
+                const controller = new AbortController();
+                const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+                try {
+                    const response = await fetch(enquiryForm.action, {
+                        method: "POST",
+                        body: new FormData(enquiryForm),
+                        headers: { "Accept": "application/json" },
+                        signal: controller.signal
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    const success = response.ok && (
+                        result.success === true ||
+                        String(result.success).toLowerCase() === "true"
+                    );
+
+                    if (!success) {
+                        throw new Error(result.message || "The email service did not confirm receipt.");
                     }
-                    if (status) {
-                        status.textContent = "Thank you! Your enquiry has been submitted.";
-                        status.className = "text-sm text-center text-green-400";
-                    }
+
+                    status.textContent = "Thank you! Your enquiry was accepted by the email service.";
+                    status.className = "text-sm text-center text-green-400";
                     enquiryForm.reset();
-                });
-            }
-
-            // Do not leave the button spinning indefinitely if the form service is slow.
-            enquiryForm.addEventListener("submit", function () {
-                if (!enquiryPending) return;
-                window.setTimeout(function () {
-                    if (!enquiryPending) return;
-                    enquiryPending = false;
-                    if (submitButton) {
-                        submitButton.disabled = false;
-                        submitButton.innerHTML = originalButtonLabel;
+                } catch (error) {
+                    if (error.name === "AbortError") {
+                        status.textContent = "We couldn't verify the submission in time. Please check your email before trying again, or send the enquiry on WhatsApp.";
+                    } else {
+                        status.textContent = "Your enquiry could not be confirmed. Please try again or send it on WhatsApp.";
                     }
-                    if (status) {
-                        status.textContent = "Your enquiry is still being processed. Please check your email before submitting again, or contact us on WhatsApp.";
-                        status.className = "text-sm text-center text-amber-300";
-                    }
-                }, 20000);
+                    status.className = "text-sm text-center text-amber-300";
+                } finally {
+                    window.clearTimeout(timeoutId);
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = originalButtonLabel;
+                }
             });
         }
 
